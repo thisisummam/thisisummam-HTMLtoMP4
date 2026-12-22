@@ -223,6 +223,7 @@
 }
 
 .theme-switch {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -235,7 +236,30 @@
     0 0 16px rgba(40, 110, 255, 0.55);
 }
 
+.theme-thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  background: var(--theme-on);
+  box-shadow: 0 0 12px var(--active-glow);
+  pointer-events: none;
+  transform: translateX(0);
+  transition:
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    background 320ms ease,
+    box-shadow 320ms ease;
+}
+
+.theme-thumb.is-light {
+  transform: translateX(42px);
+}
+
 .theme-btn {
+  position: relative;
+  z-index: 1;
   width: 40px;
   height: 40px;
   border: 0;
@@ -245,15 +269,24 @@
   display: grid;
   place-items: center;
   transition:
-    background 180ms ease,
-    color 180ms ease,
-    box-shadow 180ms ease;
+    color 260ms ease,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-btn svg {
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-btn:active svg {
+  transform: scale(0.88);
 }
 
 .theme-btn.is-active {
-  background: var(--theme-on);
   color: #ffffff;
-  box-shadow: 0 0 12px var(--active-glow);
+}
+
+.theme-btn.is-active svg {
+  transform: rotate(12deg) scale(1.06);
 }
 
 .stage {
@@ -815,13 +848,85 @@
   background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
 }
 
+@property --theme-progress {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes theme-radial-reveal {
+  from {
+    --theme-progress: 0;
+  }
+  to {
+    --theme-progress: 1;
+  }
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  --theme-feather: 220px;
+  --theme-r: calc(var(--theme-progress) * (var(--theme-end-r, 150vmax) + var(--theme-feather)));
+  z-index: 2;
+  animation: theme-radial-reveal 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  -webkit-mask-image: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    rgba(0, 0, 0, 1) calc(var(--theme-r) - var(--theme-feather)),
+    rgba(0, 0, 0, 0.82) calc(var(--theme-r) - var(--theme-feather) * 0.62),
+    rgba(0, 0, 0, 0.36) calc(var(--theme-r) - var(--theme-feather) * 0.28),
+    rgba(0, 0, 0, 0) var(--theme-r)
+  );
+  mask-image: radial-gradient(
+    circle at var(--theme-x, 50%) var(--theme-y, 50%),
+    rgba(0, 0, 0, 1) calc(var(--theme-r) - var(--theme-feather)),
+    rgba(0, 0, 0, 0.82) calc(var(--theme-r) - var(--theme-feather) * 0.62),
+    rgba(0, 0, 0, 0.36) calc(var(--theme-r) - var(--theme-feather) * 0.28),
+    rgba(0, 0, 0, 0) var(--theme-r)
+  );
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+}
+
+:root.theme-fallback-transition,
+:root.theme-fallback-transition body,
+:root.theme-fallback-transition .panel,
+:root.theme-fallback-transition .meta-card,
+:root.theme-fallback-transition .progress-card,
+:root.theme-fallback-transition .theme-switch,
+:root.theme-fallback-transition .badge,
+:root.theme-fallback-transition .format-btn,
+:root.theme-fallback-transition .field-control,
+:root.theme-fallback-transition .action {
+  transition:
+    background 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 520ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spin {
     animation: none;
   }
 
+  ::view-transition-new(root) {
+    animation: none;
+  }
+
   .format-btn,
   .theme-btn,
+  .theme-btn svg,
+  .theme-thumb,
   .action,
   .dropzone {
     transition: none;

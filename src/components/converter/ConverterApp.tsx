@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { flushSync } from "react-dom";
 import {
   Download,
   LoaderCircle,
@@ -122,7 +123,83 @@ export function ConverterApp() {
   useEffect(() => {
     document.documentElement.classList.toggle("light", theme === "light");
     window.localStorage.setItem("vanta-theme", theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", theme === "light" ? "#eef3fa" : "#000000");
+    }
   }, [theme]);
+
+  const themeTransitionRef = useRef<{ finished: Promise<void>; skipTransition: () => void } | null>(null);
+  const fallbackTimerRef = useRef<number | null>(null);
+
+  function applyTheme(next: "dark" | "light") {
+    document.documentElement.classList.toggle("light", next === "light");
+    setTheme(next);
+  }
+
+  function handleThemeChange(next: "dark" | "light", event: ReactMouseEvent<HTMLButtonElement>) {
+    if (next === theme) return;
+
+    const root = document.documentElement;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      applyTheme(next);
+      return;
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+
+    root.style.setProperty("--theme-x", `${x}px`);
+    root.style.setProperty("--theme-y", `${y}px`);
+    root.style.setProperty("--theme-end-r", `${endRadius}px`);
+    root.dataset.themeTransition = next;
+
+    const docWithTransition = document as Document & {
+      startViewTransition?: (callback: () => void) => {
+        finished: Promise<void>;
+        skipTransition: () => void;
+      };
+    };
+
+    if (typeof docWithTransition.startViewTransition === "function") {
+      try {
+        themeTransitionRef.current?.skipTransition();
+      } catch {
+        // Ignore stale transition errors.
+      }
+      const transition = docWithTransition.startViewTransition(() => {
+        flushSync(() => {
+          applyTheme(next);
+        });
+      });
+      themeTransitionRef.current = transition;
+      void transition.finished.finally(() => {
+        if (themeTransitionRef.current === transition) {
+          themeTransitionRef.current = null;
+          delete root.dataset.themeTransition;
+        }
+      });
+      return;
+    }
+
+    // Fallback for browsers without the View Transitions API.
+    root.classList.add("theme-fallback-transition");
+    applyTheme(next);
+    if (fallbackTimerRef.current !== null) {
+      window.clearTimeout(fallbackTimerRef.current);
+    }
+    fallbackTimerRef.current = window.setTimeout(() => {
+      root.classList.remove("theme-fallback-transition");
+      delete root.dataset.themeTransition;
+      fallbackTimerRef.current = null;
+    }, 650);
+  }
 
   useEffect(() => {
     const node = previewRef.current;
@@ -141,6 +218,9 @@ export function ConverterApp() {
     return () => {
       abortRef.current?.abort();
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
+      if (fallbackTimerRef.current !== null) {
+        window.clearTimeout(fallbackTimerRef.current);
+      }
     };
   }, []);
 
@@ -389,12 +469,16 @@ export function ConverterApp() {
         </div>
         <div className="controls">
           <div className="theme-switch" role="group" aria-label="Theme">
+            <span
+              className={theme === "light" ? "theme-thumb is-light" : "theme-thumb"}
+              aria-hidden="true"
+            />
             <button
               type="button"
               className={theme === "dark" ? "theme-btn is-active" : "theme-btn"}
               aria-pressed={theme === "dark"}
               aria-label="Dark theme"
-              onClick={() => setTheme("dark")}
+              onClick={(event) => handleThemeChange("dark", event)}
             >
               <Moon />
             </button>
@@ -403,7 +487,7 @@ export function ConverterApp() {
               className={theme === "light" ? "theme-btn is-active" : "theme-btn"}
               aria-pressed={theme === "light"}
               aria-label="Light theme"
-              onClick={() => setTheme("light")}
+              onClick={(event) => handleThemeChange("light", event)}
             >
               <Sun />
             </button>
