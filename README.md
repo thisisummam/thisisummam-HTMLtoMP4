@@ -1,6 +1,6 @@
 # HTML to MP4 Converter
 
-&lt;img src=&quot;public/capture/preview.png&quot; alt=&quot;HTML to MP4 Converter Preview&quot; width=&quot;100%&quot; /&gt;
+<img src="public/capture/preview.png" alt="HTML to MP4 Converter Preview" width="100%" />
 
 Website ini berfungsi untuk mengubah file animasi `.html` atau `.htm` menjadi video **MP4 (H.264)** beresolusi tajam langsung di dalam browser, tanpa mengunggah file ke server mana pun. Seluruh proses *capture* hingga *encoding* berjalan secara lokal demi menjaga privasi dan kecepatan.
 
