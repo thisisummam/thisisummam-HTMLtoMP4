@@ -4,6 +4,7 @@ import { buildSrcdoc } from "@/lib/convert/prepare-document";
 import { inspectSource } from "@/lib/convert/inspect-source";
 import {
   computeOutputSize,
+  DEFAULT_QUALITY,
   frameCount,
   qualityBitrate,
   type OutputGeometry,
@@ -16,6 +17,7 @@ import {
   type HtmlAnalysis,
   type ProgressUpdate,
   type AspectId,
+  type QualityId,
   type ResolutionId,
 } from "@/lib/convert/types";
 
@@ -25,6 +27,7 @@ export type ConvertRequest = {
   duration: number;
   fps: Fps;
   resolution: ResolutionId;
+  quality?: QualityId;
   aspect: AspectId;
   customWidth: number;
   customHeight: number;
@@ -62,6 +65,7 @@ const FALLBACK_NOTE =
 export async function convertHtmlToMp4(request: ConvertRequest): Promise<ConvertResult> {
   const started = performance.now();
   const total = frameCount(request.duration, request.fps);
+  const quality = request.quality ?? DEFAULT_QUALITY;
   let engine = "Preparing";
   let frame = 0;
   let encoded = 0;
@@ -125,7 +129,7 @@ export async function convertHtmlToMp4(request: ConvertRequest): Promise<Convert
       customWidth: request.customWidth,
       customHeight: request.customHeight,
     });
-    const bitrate = qualityBitrate(geometry.width, geometry.height, request.fps);
+    const bitrate = qualityBitrate(geometry.width, geometry.height, request.fps, quality);
     emit("preparing", `${geometry.width}×${geometry.height} · ${total.toLocaleString()} frames`, true);
 
     const choice = webCodecsAvailable()
@@ -176,6 +180,8 @@ export async function convertHtmlToMp4(request: ConvertRequest): Promise<Convert
       session,
       geometry,
       analysis,
+      bitrate,
+      quality,
       total,
       setFrame: (value) => {
         frame = value;
@@ -488,6 +494,8 @@ async function encodeWithFfmpeg(args: {
   session: CaptureSession;
   geometry: OutputGeometry;
   analysis: HtmlAnalysis;
+  bitrate: number;
+  quality: QualityId;
   total: number;
   setFrame: (value: number) => void;
   setEncoded: (value: number) => void;
@@ -510,6 +518,8 @@ async function encodeWithFfmpeg(args: {
         geometry: args.geometry,
         background: args.analysis.background || "#000000",
         fps: args.request.fps,
+        bitrate: args.bitrate,
+        quality: args.quality,
         signal: args.request.signal,
         onBatch: (doneFrames) => {
           args.setEncoded(doneFrames);

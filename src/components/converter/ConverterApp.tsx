@@ -16,6 +16,7 @@ import {
   computeOutputSize,
   DEFAULT_DURATION,
   DEFAULT_FPS,
+  DEFAULT_QUALITY,
   estimateBytes,
   formatBytes,
   formatElapsed,
@@ -34,6 +35,7 @@ import {
   type Fps,
   type HtmlAnalysis,
   type ProgressUpdate,
+  type QualityId,
   type ResolutionId,
   type StageId,
 } from "@/lib/convert/types";
@@ -61,6 +63,12 @@ const RESOLUTIONS: { id: ResolutionId; label: string }[] = [
   { id: "1080", label: "1080p" },
 ];
 
+const QUALITIES: { id: QualityId; label: string }[] = [
+  { id: "compact", label: "Compact (Smallest)" },
+  { id: "balanced", label: "Balanced (<25 MB)" },
+  { id: "high", label: "High (Sharpest)" },
+];
+
 const ASPECTS: { id: AspectId; label: string }[] = [
   { id: "original", label: "Original" },
   { id: "16:9", label: "16:9" },
@@ -85,6 +93,7 @@ export function ConverterApp() {
   const [durationNote, setDurationNote] = useState<string | null>(null);
   const [fps, setFps] = useState<Fps>(DEFAULT_FPS);
   const [resolution, setResolution] = useState<ResolutionId>("original");
+  const [quality, setQuality] = useState<QualityId>(DEFAULT_QUALITY);
   const [aspect, setAspect] = useState<AspectId>("original");
   const [customWidth, setCustomWidth] = useState(1280);
   const [customHeight, setCustomHeight] = useState(720);
@@ -287,7 +296,7 @@ export function ConverterApp() {
       customHeight,
     });
   }, [analysis, resolution, aspect, customWidth, customHeight]);
-  const bitrate = geometry ? qualityBitrate(geometry.width, geometry.height, fps) : 0;
+  const bitrate = geometry ? qualityBitrate(geometry.width, geometry.height, fps, quality) : 0;
   const estimated = bitrate ? estimateBytes(bitrate, duration) : 0;
 
   function rememberUrl(next: string | null) {
@@ -367,6 +376,7 @@ export function ConverterApp() {
         duration,
         fps,
         resolution,
+        quality,
         aspect,
         customWidth,
         customHeight,
@@ -810,6 +820,21 @@ export function ConverterApp() {
               </select>
             </label>
             <label className="field custom-span">
+              <span className="field-label">Compression</span>
+              <select
+                className="field-control"
+                value={quality}
+                disabled={running}
+                onChange={(event) => setQuality(event.target.value as QualityId)}
+              >
+                {QUALITIES.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field custom-span">
               <span className="field-label">Aspect ratio</span>
               <select
                 className="field-control"
@@ -884,7 +909,7 @@ export function ConverterApp() {
             {estimated ? <span className="badge">About {formatBytes(estimated)}</span> : null}
           </div>
           <p className="info-note">
-            Every selected frame is encoded. 60 FPS is not reduced to 30. H.264 is lossy, so the file is tuned for high quality rather than a claim of zero loss.
+            Every selected frame is encoded. 60 FPS is not reduced to 30. Balanced uses smart VBR H.264 tuned for sharp UI and motion graphics, keeping 30s 1080p60 output under 25 MB.
           </p>
         </article>
       </section>

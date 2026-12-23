@@ -1,5 +1,6 @@
 export type Fps = 30 | 60;
 export type ResolutionId = "original" | "720" | "1080";
+export type QualityId = "compact" | "balanced" | "high";
 export type AspectId =
   | "original"
   | "16:9"

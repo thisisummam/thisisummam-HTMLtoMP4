@@ -1,6 +1,6 @@
 import { FFmpeg } from "@ffmpeg/ffmpeg";
-import { CancelledError, ConvertError } from "@/lib/convert/types";
-import type { OutputGeometry } from "@/lib/convert/metrics";
+import { CancelledError, ConvertError, type QualityId } from "@/lib/convert/types";
+import { DEFAULT_QUALITY, QUALITY_PROFILES, type OutputGeometry } from "@/lib/convert/metrics";
 
 const BATCH = 20;
 
@@ -9,6 +9,8 @@ type PushArgs = {
   geometry: OutputGeometry;
   background: string;
   fps: number;
+  bitrate: number;
+  quality?: QualityId;
   signal: AbortSignal;
   onBatch: (doneFrames: number) => void;
 };
@@ -114,6 +116,10 @@ export class FfmpegEncoder {
     const ffmpeg = this.must();
     const signal = this.args?.signal;
     const fps = this.args?.fps ?? 60;
+    const quality = this.args?.quality ?? DEFAULT_QUALITY;
+    const crf = QUALITY_PROFILES[quality].crf;
+    const maxRateK = Math.max(800, Math.round((this.args?.bitrate ?? 6_000_000) / 1000));
+    const bufSizeK = maxRateK * 2;
     if (signal?.aborted) throw new CancelledError();
     for (let i = 0; i < this.batch.length; i += 1) {
       const name = `f${String(i).padStart(4, "0")}.png`;
@@ -136,14 +142,22 @@ export class FfmpegEncoder {
         "libx264",
         "-preset",
         "fast",
+        "-tune",
+        "animation",
         "-crf",
-        "16",
+        String(crf),
+        "-maxrate",
+        `${maxRateK}k`,
+        "-bufsize",
+        `${bufSizeK}k`,
+        "-x264-params",
+        "aq-mode=3:deblock=-1,-1",
         "-pix_fmt",
         "yuv420p",
         "-r",
         String(fps),
         "-g",
-        String(fps),
+        String(fps * 2),
         "-bf",
         "0",
         "-an",

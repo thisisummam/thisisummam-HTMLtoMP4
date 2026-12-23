@@ -1,9 +1,10 @@
-import type { AspectId, Fps, ResolutionId } from "@/lib/convert/types";
+import type { AspectId, Fps, QualityId, ResolutionId } from "@/lib/convert/types";
 
 export const MIN_DURATION = 1;
 export const MAX_DURATION = 60;
 export const DEFAULT_DURATION = 30;
 export const DEFAULT_FPS: Fps = 60;
+export const DEFAULT_QUALITY: QualityId = "balanced";
 
 export function clampDuration(value: number): { value: number; clamped: boolean } {
   if (!Number.isFinite(value)) return { value: DEFAULT_DURATION, clamped: false };
@@ -136,10 +137,55 @@ export function computeOutputSize(opts: {
   return { width, height, drawX, drawY, drawW, drawH, scaled, letterboxed, codecPadded };
 }
 
-/** Quality-first H.264 bitrate. About 0.22 bits per pixel per frame, clamped. */
-export function qualityBitrate(width: number, height: number, fps: number): number {
-  const bits = width * height * fps * 0.22;
-  return Math.round(Math.min(50_000_000, Math.max(6_000_000, bits)));
+type QualityProfile = {
+  bpp60: number;
+  bpp30: number;
+  min: number;
+  max: number;
+  crf: number;
+};
+
+export const QUALITY_PROFILES: Record<QualityId, QualityProfile> = {
+  compact: {
+    bpp60: 0.032,
+    bpp30: 0.045,
+    min: 1_200_000,
+    max: 6_000_000,
+    crf: 24,
+  },
+  balanced: {
+    // ~5.97 Mbps at 1080p60 -> ~22.0 MiB (23.1 MB) for 30s with container overhead.
+    bpp60: 0.048,
+    bpp30: 0.068,
+    min: 2_000_000,
+    max: 10_000_000,
+    crf: 21,
+  },
+  high: {
+    // ~12.4 Mbps at 1080p60 (YouTube 1080p60 SDR guideline) -> ~45.8 MiB for 30s.
+    bpp60: 0.1,
+    bpp30: 0.135,
+    min: 4_000_000,
+    max: 24_000_000,
+    crf: 17,
+  },
+};
+
+/**
+ * Smart VBR H.264 bitrate tuned for HTML/UI/motion graphics animations.
+ * Uses lower bits-per-pixel at 60 FPS because inter-frame deltas are smaller.
+ * Default "balanced" keeps 30s 1080p 60fps output under 25 MB while staying sharp.
+ */
+export function qualityBitrate(
+  width: number,
+  height: number,
+  fps: number,
+  quality: QualityId = DEFAULT_QUALITY,
+): number {
+  const profile = QUALITY_PROFILES[quality];
+  const bpp = fps >= 50 ? profile.bpp60 : profile.bpp30;
+  const bits = width * height * fps * bpp;
+  return Math.round(Math.min(profile.max, Math.max(profile.min, bits)));
 }
 
 export function estimateBytes(bitrate: number, duration: number): number {

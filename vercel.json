@@ -6,7 +6,6 @@
     { "source": "/htmltomp4/capture/:path*", "destination": "/capture/:path*" },
     { "source": "/htmltomp4/samples/:path*", "destination": "/samples/:path*" },
     { "source": "/htmltomp4/favicon.svg", "destination": "/favicon.svg" },
-    { "source": "/htmltomp4/__grok/:path*", "destination": "/__grok/:path*" },
     { "source": "/htmltomp4/click.mp3", "destination": "/click.mp3" }
   ],
   "headers": [

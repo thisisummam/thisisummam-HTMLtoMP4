@@ -1,6 +1,5 @@
 import { createRouter } from "@tanstack/react-router";
 import { AppErrorComponent } from "@/lib/error-component";
-import { previewPathRewrite } from "@/lib/preview-path-prefix";
 import { routeTree } from "./routeTree.gen";
 
 export function getRouter() {
@@ -8,7 +7,6 @@ export function getRouter() {
     routeTree,
     basepath: "/htmltomp4",
     trailingSlash: "never",
-    rewrite: previewPathRewrite(),
     defaultErrorComponent: AppErrorComponent,
   });
 }

@@ -6,17 +6,31 @@ import {
   computeOutputSize,
   DEFAULT_DURATION,
   DEFAULT_FPS,
+  DEFAULT_QUALITY,
+  estimateBytes,
   evenUp,
   frameCount,
   MAX_DURATION,
+  qualityBitrate,
 } from "./metrics.ts";
 
 test("defaults are 30 seconds at 60 fps", () => {
   assert.equal(DEFAULT_DURATION, 30);
   assert.equal(DEFAULT_FPS, 60);
+  assert.equal(DEFAULT_QUALITY, "balanced");
   assert.equal(frameCount(30, 60), 1800);
   assert.equal(frameCount(60, 60), 3600);
   assert.equal(frameCount(30, 30), 900);
+});
+
+test("balanced preset keeps 30s 1080p 60fps under 25 MB", () => {
+  const compact = estimateBytes(qualityBitrate(1920, 1080, 60, "compact"), 30);
+  const balanced = estimateBytes(qualityBitrate(1920, 1080, 60, "balanced"), 30);
+  const high = estimateBytes(qualityBitrate(1920, 1080, 60, "high"), 30);
+  assert.ok(compact < balanced, "compact should be smaller than balanced");
+  assert.ok(balanced < 25 * 1024 * 1024, `balanced estimate ${balanced} should be under 25 MiB`);
+  assert.ok(balanced < 25_000_000, `balanced estimate ${balanced} should be under 25 MB decimal`);
+  assert.ok(high > balanced, "high should be larger than balanced");
 });
 
 test("duration cannot exceed 60 seconds", () => {
